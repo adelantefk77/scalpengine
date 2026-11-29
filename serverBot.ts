@@ -216,6 +216,7 @@ class ServerBotDaemon {
   private consecutiveLosses = 0;
   private cooldownUntil = 0;
   private dailyLossGuardDate: string | null = null;
+  private lastApiKeyErrorAlertKey: string | null = null;
   private lastSignalBarByBase: Record<string, number> = {};
   private lastAdxWarnByBase: Record<string, number> = {};
   private inFlightOrders = new Set<string>();
@@ -631,6 +632,7 @@ class ServerBotDaemon {
         updatedAt: Date.now(),
         error: null,
       };
+      this.lastApiKeyErrorAlertKey = null;
       this.lastExchangeSyncAt = Date.now();
 
       if (this.executionMode !== 'exchange') {
@@ -891,10 +893,29 @@ class ServerBotDaemon {
 
       return true;
     } catch (err) {
+      const errMsg = err instanceof Error ? err.message : 'Błąd połączenia z Bybit Private API';
       this.privateAccount = {
         ...this.privateAccount,
-        error: err instanceof Error ? err.message : 'Błąd połączenia z Bybit Private API',
+        error: errMsg,
       };
+      const isExpired = /\b33004\b|api key has expired|key.*expired/i.test(errMsg);
+      const isAuthErr =
+        isExpired || /\b10003\b|\b10004\b|\b10005\b|\b10010\b|invalid api|permission denied|unmatched ip/i.test(errMsg);
+      if (isAuthErr) {
+        const alertKey = `${activeEnv}:${errMsg}`;
+        if (this.lastApiKeyErrorAlertKey !== alertKey) {
+          this.lastApiKeyErrorAlertKey = alertKey;
+          const envLabel = activeEnv === 'mainnet' ? 'BYBIT REAL LIVE' : `BYBIT ${activeEnv.toUpperCase()}`;
+          this.pushEvent({
+            category: 'WARNING',
+            tag: isExpired ? 'KLUCZ API WYGASŁ' : 'BŁĄD KLUCZA API',
+            badgeText: envCfg.keyMask ?? undefined,
+            message: isExpired
+              ? `${envLabel}: Klucz API (${envCfg.keyMask ?? '—'}) wygasł (${errMsg}). Wymień klucz w zmiennych środowiskowych, aby wznowić handel.`
+              : `${envLabel}: Problem z autoryzacją klucza API (${errMsg}).`,
+          });
+        }
+      }
       return false;
     }
   }

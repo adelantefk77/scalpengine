@@ -14,6 +14,7 @@ import {
   Terminal,
   X,
 } from 'lucide-react';
+import { ApiKeyAlertBannerAndModal } from './ApiKeyAlertModal';
 import { useAuth } from './AuthGate';
 import { useBot } from '../engine/botContext';
 import { formatPrice, formatUsd } from '../engine/format';
@@ -505,6 +506,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
 
         {/* Main Viewport */}
         <main className="w-full pt-28 md:pt-20 pb-8 px-3 lg:px-4 flex-1 bg-surface-container-lowest">
+          <ApiKeyAlertBannerAndModal />
           {children}
         </main>
       </div>
